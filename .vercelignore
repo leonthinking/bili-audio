@@ -1,0 +1,12 @@
+.git/
+.next/
+node_modules/
+*.tsbuildinfo
+.env*
+!.env.example
+*.m4a
+*.aac
+*.flac
+*.mp3
+*.log
+.DS_Store
