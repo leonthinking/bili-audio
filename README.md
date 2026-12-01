@@ -4,6 +4,10 @@
 
 源码采用 MIT 许可：[leonthinking/bili-audio](https://github.com/leonthinking/bili-audio)。既可本地运行，也可部署到 Vercel。
 
+在线地址：[bili-audio.vercel.app](https://bili-audio.vercel.app)。在线处理需要部署者设置的访问口令。
+
+**当前线上限制（2026-12-01）**：页面和访问口令校验已通过真实验收，但 B 站限制了 Vercel 发出的解析请求，因此当前在线版不保证可解析、下载。macOS 本地版的真实解析、完整音频导出和浏览器下载已通过验证。开源不代表已经解决云端音源访问问题。
+
 一个 Next.js 应用，两个 POST 接口，一个 FFmpeg 依赖。没有数据库、登录账号、Docker 或额外处理服务。
 
 ## 本地使用
@@ -11,6 +15,8 @@
 需要 Node.js 22 LTS 或更新版本，推荐 Node.js 24 LTS。首次准备：
 
 ```sh
+git clone https://github.com/leonthinking/bili-audio.git
+cd bili-audio
 npm install
 npm run dev
 ```
@@ -62,7 +68,9 @@ npm start
 
 路由使用 Node.js Runtime，导出 `maxDuration=300`，打包配置包含 Linux 对应的 `ffmpeg-static/ffmpeg`。临时数据写系统临时目录。结果使用流式响应，不将完整文件塞进普通 JSON 响应。
 
-这里保留了部署配置，但不代表已经完成 Vercel 云端验收。仍须验证实际部署产物中的 FFmpeg 可执行性、平台资源上限、B 站对云端 IP 的访问情况及浏览器下载。并发锁只在单实例内生效，不能作为 Vercel 多实例全局限流；对外运营前应另外做部署级访问与用量控制。
+本仓库已连接 Vercel 生产项目。部署构建通过，页面返回 200，未携带访问口令的处理请求返回 401；携带正确口令的真实视频解析请求因 B 站访问限制返回 502。GitHub Actions 的 Linux / Node.js 24 测试、构建和类型检查已通过。由于解析阶段受限，尚未完成 Vercel 运行时的真实音频导出验收，不能仅凭构建成功宣称线上下载可用。
+
+并发锁只在单实例内生效，不能作为 Vercel 多实例全局限流；对外运营前应另外做部署级访问与用量控制。
 
 ## 开源
 

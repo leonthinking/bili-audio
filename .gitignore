@@ -9,5 +9,5 @@ node_modules/
 *.flac
 *.mp3
 *.log
-.vercel/
 next-env.d.ts
+.vercel

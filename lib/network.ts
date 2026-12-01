@@ -36,6 +36,7 @@ export async function remote(input: string, kind: Kind, signal: AbortSignal) {
     }
     if (!response.ok) {
       await response.body?.cancel();
+      if (kind === 'api') console.warn('[bili-audio] upstream API rejected request', { path: url.pathname, status: response.status });
       if ([403, 412, 429].includes(response.status)) throw new AppError('B 站暂时限制了当前请求，请稍后再试。', 502);
       throw new AppError('无法获取视频素材，请稍后重新解析。', 502);
     }

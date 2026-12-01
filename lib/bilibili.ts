@@ -4,7 +4,10 @@ import { limitedBytes, remote, trustedUrl } from './network';
 async function api(path: string, params: Record<string, string>, signal: AbortSignal) {
   const url = new URL(path, 'https://api.bilibili.com');
   url.search = new URLSearchParams(params).toString();
-  const response = await remote(url.href, 'api', signal);
+  const response = await remote(url.href, 'api', signal).catch(error => {
+    if (error instanceof AppError) throw new AppError(`${path.endsWith('/view') ? '视频信息' : '音轨信息'}读取失败：${error.message}`, error.status);
+    throw error;
+  });
   const buffer = await limitedBytes(response, 3 * 1024 * 1024);
   let result;
   try { result = JSON.parse(buffer.toString()); } catch { throw new AppError('B 站返回了无法识别的数据。', 502); }
