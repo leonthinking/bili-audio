@@ -13,7 +13,7 @@ async function api(path: string, params: Record<string, string>, signal: AbortSi
   try { result = JSON.parse(buffer.toString()); } catch { throw new AppError('B 站返回了无法识别的数据。', 502); }
   if (result.code !== 0 || !result.data) {
     const message = [-404, 62002].includes(result.code) ? '视频不存在、已下架或暂不可访问。'
-      : [87007, -10403].includes(result.code) ? '此视频需要额外权限，当前版本只支持公开音轨。'
+      : [87007, 87008, -10403].includes(result.code) ? '此视频需要额外权限，当前版本只支持公开音轨。'
       : '暂时无法解析此视频，请稍后重试。';
     throw new AppError(message, 502);
   }
@@ -23,6 +23,9 @@ async function api(path: string, params: Record<string, string>, signal: AbortSi
 export async function videoInfo(input: unknown, signal: AbortSignal): Promise<VideoInfo> {
   const parsed = parseInput(input);
   const data = await api('/x/web-interface/view', { bvid: parsed.bvid }, signal);
+  if ([data.is_upower_exclusive, data.is_upower_exclusive_with_qa].some(flag => flag === true || flag === 1)) {
+    throw new AppError('当前仅支持公开视频，不处理充电专属视频。', 403);
+  }
   if (!Array.isArray(data.pages) || !data.pages.length) throw new AppError('视频没有可处理的分 P。', 502);
   const pages = data.pages.map((item: { page: number; cid: number; part: string; duration: number }) => ({
     page: item.page, cid: item.cid, title: item.part, duration: item.duration,
@@ -40,8 +43,14 @@ export function selectAudio(data: { dash?: { audio?: unknown[]; flac?: { audio?:
     if (!String(t.codecs).startsWith('mp4a.')) return [];
     const bandwidth = Number(t.bandwidth), id = Number(t.id);
     if (!Number.isFinite(bandwidth) || bandwidth <= 0 || !Number.isFinite(id)) return [];
-    return [{ id, codec: String(t.codecs), bandwidth, url: trustedUrl(String(t.baseUrl ?? t.base_url), 'audio').href,
-      backups: ((t.backupUrl ?? t.backup_url ?? []) as string[]).slice(0, 3).map(u => trustedUrl(u, 'audio').href) }];
+    const backups = t.backupUrl ?? t.backup_url;
+    const candidates = [t.baseUrl ?? t.base_url, ...(Array.isArray(backups) ? backups.slice(0, 3) : [])];
+    const urls = [...new Set(candidates.flatMap(value => {
+      if (typeof value !== 'string') return [];
+      try { return [trustedUrl(value, 'audio').href]; } catch { return []; }
+    }))];
+    if (!urls.length) return [];
+    return [{ id, codec: String(t.codecs), bandwidth, url: urls[0], backups: urls.slice(1) }];
   });
   tracks.sort((a, b) => b.bandwidth - a.bandwidth || b.id - a.id);
   if (!tracks.length) throw new AppError('没有可直接封装为 M4A 的公开 AAC 音轨。', 422);
@@ -50,6 +59,10 @@ export function selectAudio(data: { dash?: { audio?: unknown[]; flac?: { audio?:
 
 export async function audioInfo(bvid: string, cid: number, signal: AbortSignal) {
   const data = await api('/x/player/playurl', { bvid, cid: String(cid), fnval: '4048', fnver: '0', fourk: '1' }, signal);
+  if (Array.isArray(data.accept_description) && data.accept_description.some((item: unknown) => typeof item === 'string' && item.includes('试看'))
+    || data.is_drm === true || data.is_drm === 1) {
+    throw new AppError('当前仅支持公开完整音轨，不处理试看或 DRM 音轨。', 403);
+  }
   return { ...selectAudio(data), duration: Number(data.timelength) / 1000 };
 }
 
